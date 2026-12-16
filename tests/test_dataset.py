@@ -43,6 +43,43 @@ class SnapshotTests(unittest.TestCase):
                     self.assertEqual(p["review"]["automated"][key], 5)
                     self.assertEqual(row[key], "5")
 
+    def test_same_community_measures_in_both_formats(self):
+        from decimal import Decimal
+
+        top_level = {
+            "commits": "commits",
+            "contributors": "contributors",
+            "core_contributors": "core_count",
+            "age_years": "age",
+            "measured_at": "cutoff",
+        }
+        metrics = {
+            "core_contributor_share": "core",
+            "repeat_contributor_share": "repeat",
+            "recently_active_share": "recent",
+            "monthly_core_transition_rate": "transition",
+            "joining_rate": "join",
+            "leaving_rate": "leave",
+            "gini": "gini",
+            "bus_factor": "bus",
+        }
+        by_key = {p["repository"]: p for p in self.projects}
+        for row in self.rows:
+            project = by_key[row["repository"]]
+            values = {column: project[field] for column, field in top_level.items()}
+            values.update({column: project["metrics"][field]
+                           for column, field in metrics.items()})
+            for column, expected in values.items():
+                with self.subTest(repository=row["repository"], column=column):
+                    actual = row[column]
+                    if actual == "" or expected is None:
+                        self.assertEqual(actual == "", expected is None)
+                    elif column == "measured_at":
+                        self.assertEqual(actual, expected)
+                    else:
+                        self.assertIn(type(expected), (int, float))
+                        self.assertEqual(Decimal(actual), Decimal(str(expected)))
+
     def test_goals_and_readme_counts(self):
         counts = Counter()
         for p in self.projects:
