@@ -12,12 +12,34 @@ STATES = {'yes', 'no'}
 
 
 def validate_vote(vote, sources, target_ids, required_targets):
-    assert isinstance(vote, dict) and {'oss4sg', 'goals'} <= set(vote), 'Missing binary decision fields'
-    assert vote['oss4sg']['status'] in {'yes', 'no'}, 'OSS4SG must be yes or no'
-    assert len(vote['goals']) == 17 and {v['goal'] for v in vote['goals']} == set(range(1, 18))
-    for item in [vote['oss4sg'], *vote['goals']]:
-        if item is not vote['oss4sg']:
-            assert item['status'] in STATES
+    """Reject a vote that does not hold the required binary decisions.
+
+    Raises ValueError naming the problem, so an invalid vote is still
+    rejected under ``python -O`` and the retry journal entry says why.
+    ``sources``, ``target_ids`` and ``required_targets`` are accepted for
+    caller compatibility and are not used.
+    """
+    if not isinstance(vote, dict) or not {'oss4sg', 'goals'} <= set(vote):
+        raise ValueError('Vote must be an object with oss4sg and goals fields')
+    oss4sg = vote['oss4sg']
+    if not isinstance(oss4sg, dict) or oss4sg.get('status') not in STATES:
+        status = oss4sg.get('status') if isinstance(oss4sg, dict) else oss4sg
+        raise ValueError(f"OSS4SG status must be 'yes' or 'no', got {status!r}")
+    goals = vote['goals']
+    if not isinstance(goals, list):
+        raise ValueError(f'Goals must be a list of 17 goal decisions, got {type(goals).__name__}')
+    numbers = [item.get('goal') if isinstance(item, dict) else None for item in goals]
+    if len(goals) != 17 or set(numbers) != set(range(1, 18)):
+        missing = sorted(set(range(1, 18)) - {n for n in numbers if isinstance(n, int)})
+        repeated = sorted({n for n in numbers if isinstance(n, int) and numbers.count(n) > 1})
+        raise ValueError(
+            'Goals must hold exactly the goal numbers 1 to 17; '
+            f'missing {missing}, repeated {repeated}, got {len(goals)} entries')
+    for item in goals:
+        if item.get('status') not in STATES:
+            raise ValueError(
+                f"Goal {item.get('goal')} status must be 'yes' or 'no', "
+                f"got {item.get('status')!r}")
 
 
 def target_notes(vote):
