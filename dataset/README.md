@@ -67,11 +67,61 @@ if "monthly" in history:
 
 ## projects.json
 
-Same projects, with these extra fields:
+The top-level `projects` array holds one object per repository. Its sibling
+`snapshot` is the timestamp recorded for the published dataset, and
+`sdg_names` maps goal numbers (JSON object keys are strings) to their names.
 
-- `goal_rationales`: the reason given for each SDG
-- `review.automated.rule`: the voting rule that was applied
-- `history.monthly`: commits per month, for the 241 projects whose history was saved
-- `summary`: the short text shown on the website
+### CSV-to-JSON field map
+
+JSON paths below are relative to one object in `projects`. The CSV
+`sdgs` and `sdg_targets` strings use semicolon separators; the JSON stores
+them as arrays of goal numbers and target strings, respectively.
+
+| CSV column | JSON field |
+| --- | --- |
+| `repository` | `repository` |
+| `url` | `url` |
+| `assessed_commit` | `commit` |
+| `category` | `category` |
+| `sdgs` | `sdgs` |
+| `sdg_targets` | `targets` |
+| `about` | `description` |
+| `rationale` | `rationale` |
+| `yes_votes` | `review.automated.yes_votes` |
+| `valid_votes` | `review.automated.valid_votes` |
+| `human_review` | `review.human` |
+| `commits` | `commits` |
+| `contributors` | `contributors` |
+| `core_contributors` | `core_count` |
+| `age_years` | `age` |
+| `core_contributor_share` | `metrics.core` |
+| `repeat_contributor_share` | `metrics.repeat` |
+| `recently_active_share` | `metrics.recent` |
+| `monthly_core_transition_rate` | `metrics.transition` |
+| `joining_rate` | `metrics.join` |
+| `leaving_rate` | `metrics.leave` |
+| `gini` | `metrics.gini` |
+| `bus_factor` | `metrics.bus` |
+| `measured_at` | `cutoff` |
+
+### Additional JSON fields
+
+- `goal_rationales`: per-goal reasoning, keyed by goal number.
+- `summary.about`, `summary.connection` and `summary.importance`: the
+  website summary text describing the project, its connection to the goals,
+  and why that connection matters.
+- `review.automated.rule`: the voting rule recorded for the automated review.
+- `review.automated.status`: automated review status (`completed` in this
+  snapshot); it is not an indication that a person validated the result.
+- `review.automated.source_sha256`: the SHA-256 value recorded with the
+  automated review, separate from the assessed Git `commit`.
+- `review.human_validation` and `review.requires_human_review`: whether
+  human validation was performed and whether human review is required. In
+  this snapshot the values are `not_performed` and `true`, respectively.
+- `history.monthly`: monthly commit counts for the 241 projects with a
+  saved history.
+- `date_basis`: the recorded convention for commit dates. In this snapshot,
+  dated records use committer timestamps and did not save author dates;
+  the field is `null` when there is no recorded date basis.
 
 Contributor names are left out on purpose.
