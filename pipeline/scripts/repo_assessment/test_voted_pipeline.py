@@ -9,7 +9,7 @@ from . import test_pipeline as fixtures
 from .storage import atomic_json, read_json
 from agent_survey import SurveyValidator
 from .runtime import ResearchVMs
-from sdg_voting import aggregate
+from sdg_voting import aggregate, validate_vote
 
 
 class AggregateTests(TestCase):
@@ -48,6 +48,57 @@ class AggregateTests(TestCase):
                 for decision in (result['oss4sg'], result['goals']['4'], result['targets']['4.1']):
                     self.assertIsNone(decision['status'])
                     self.assertEqual(decision['technical_status'], 'incomplete')
+
+
+class ValidateVoteTests(TestCase):
+    @staticmethod
+    def vote():
+        return {
+            'oss4sg': {'status': 'yes'},
+            'goals': [{'goal': g, 'status': 'no'} for g in range(1, 18)],
+        }
+
+    def validate(self, vote):
+        validate_vote(vote, sources=set(), target_ids=set(), required_targets=set())
+
+    def test_valid_vote_is_accepted(self):
+        self.validate(self.vote())
+
+    def test_missing_goals_is_rejected(self):
+        vote = self.vote()
+        del vote['goals']
+        with self.assertRaisesRegex(ValueError, 'oss4sg and goals'):
+            self.validate(vote)
+
+    def test_sixteen_goals_is_rejected_naming_the_missing_goal(self):
+        vote = self.vote()
+        vote['goals'] = vote['goals'][:-1]
+        with self.assertRaisesRegex(ValueError, r'missing \[17\]'):
+            self.validate(vote)
+
+    def test_repeated_goal_number_is_rejected(self):
+        vote = self.vote()
+        vote['goals'][-1] = {'goal': 1, 'status': 'no'}
+        with self.assertRaisesRegex(ValueError, r'repeated \[1\]'):
+            self.validate(vote)
+
+    def test_maybe_goal_status_is_rejected(self):
+        vote = self.vote()
+        vote['goals'][3]['status'] = 'maybe'
+        with self.assertRaisesRegex(ValueError, "Goal 4 status must be 'yes' or 'no', got 'maybe'"):
+            self.validate(vote)
+
+    def test_maybe_oss4sg_status_is_rejected(self):
+        vote = self.vote()
+        vote['oss4sg']['status'] = 'maybe'
+        with self.assertRaisesRegex(ValueError, "OSS4SG status must be 'yes' or 'no', got 'maybe'"):
+            self.validate(vote)
+
+    def test_oss4sg_as_string_is_rejected(self):
+        vote = self.vote()
+        vote['oss4sg'] = 'yes'
+        with self.assertRaisesRegex(ValueError, "OSS4SG status must be 'yes' or 'no', got 'yes'"):
+            self.validate(vote)
 
 
 class ReadyRunner(fixtures.FakeRunner):
