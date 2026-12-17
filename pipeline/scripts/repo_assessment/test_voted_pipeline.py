@@ -9,7 +9,7 @@ from . import test_pipeline as fixtures
 from .storage import atomic_json, read_json
 from agent_survey import SurveyValidator
 from .runtime import ResearchVMs
-from sdg_voting import aggregate
+from sdg_voting import aggregate, parse_vote_reply
 
 
 class AggregateTests(TestCase):
@@ -48,6 +48,29 @@ class AggregateTests(TestCase):
                 for decision in (result['oss4sg'], result['goals']['4'], result['targets']['4.1']):
                     self.assertIsNone(decision['status'])
                     self.assertEqual(decision['technical_status'], 'incomplete')
+
+
+class ParseVoteReplyTests(TestCase):
+    def test_plain_json(self):
+        self.assertEqual(parse_vote_reply('{"oss4sg": {"status": "yes"}}'), {'oss4sg': {'status': 'yes'}})
+
+    def test_fenced_with_language_tag(self):
+        raw = '```json\n{"oss4sg": {"status": "yes"}}\n```'
+        self.assertEqual(parse_vote_reply(raw), {'oss4sg': {'status': 'yes'}})
+
+    def test_fence_without_tag(self):
+        raw = '```\n{"oss4sg": {"status": "no"}}\n```'
+        self.assertEqual(parse_vote_reply(raw), {'oss4sg': {'status': 'no'}})
+
+    def test_surrounding_whitespace(self):
+        raw = '\n  ```json\n{"oss4sg": {"status": "yes"}}\n```  \n'
+        self.assertEqual(parse_vote_reply(raw), {'oss4sg': {'status': 'yes'}})
+
+    def test_not_json_raises_value_error(self):
+        for raw in ('sorry, I cannot decide', '```json\nnot json at all\n```'):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    parse_vote_reply(raw)
 
 
 class ReadyRunner(fixtures.FakeRunner):
