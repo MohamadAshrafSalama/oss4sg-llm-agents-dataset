@@ -11,6 +11,14 @@ from repo_assessment.storage import atomic_json
 STATES = {'yes', 'no'}
 
 
+def parse_vote_reply(raw):
+    """Strip an optional Markdown code fence and load the voter's JSON reply."""
+    cleaned = raw.strip()
+    if cleaned.startswith('```'):
+        cleaned = cleaned.split('\n', 1)[-1].rsplit('```', 1)[0].strip()
+    return json.loads(cleaned)
+
+
 def validate_vote(vote, sources, target_ids, required_targets):
     assert isinstance(vote, dict) and {'oss4sg', 'goals'} <= set(vote), 'Missing binary decision fields'
     assert vote['oss4sg']['status'] in {'yes', 'no'}, 'OSS4SG must be yes or no'
@@ -141,10 +149,7 @@ def run_voting(agent_dir, resources, output, key_path, require_time, *,
             (directory/f'answer-{call_number:03d}-raw.txt').write_text(journal.redact(raw))
             (directory/'answer-raw.txt').write_text(journal.redact(raw))
             try:
-                cleaned = raw.strip()
-                if cleaned.startswith('```'):
-                    cleaned = cleaned.split('\n', 1)[-1].rsplit('```', 1)[0].strip()
-                vote = json.loads(cleaned)
+                vote = parse_vote_reply(raw)
                 validate_vote(vote, {f['source_id'] for f in frames}, target_ids, required)
             except (AssertionError, ValueError, KeyError, TypeError) as error:
                 journal.write('vote-format-retry', {'call': call_number, 'error': str(error),
