@@ -55,6 +55,36 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(len(rows), 17)
         self.assertEqual({int(k): int(v) for k, v in rows}, {g: counts[g] for g in range(1, 18)})
 
+    def test_chart_text_alternatives(self):
+        counts = Counter(goal for project in self.projects for goal in project["sdgs"])
+        alternatives = []
+        for theme in ("light", "dark"):
+            path = ROOT / "assets" / f"sdg-projects-{theme}.svg"
+            svg = ET.parse(path).getroot()
+            self.assertEqual(svg.get("role"), "img", path.name)
+            self.assertEqual(svg.get("aria-labelledby"), "t d", path.name)
+            title = svg.findtext("{*}title[@id='t']")
+            desc = svg.findtext("{*}desc[@id='d']")
+            self.assertTrue(title, path.name)
+            self.assertTrue(desc, path.name)
+            alternatives.append((title, desc))
+
+            entries = re.findall(r"SDG (\d+) [^:;]+: (\d+)", desc)
+            self.assertCountEqual([int(g) for g, _ in entries], range(1, 18), path.name)
+            for goal, value in entries:
+                self.assertEqual(int(value), counts[int(goal)], f"{path.name}, goal {goal}")
+        self.assertEqual(alternatives[0], alternatives[1], "Chart titles and descriptions differ")
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        image = re.search(r'<img\b[^>]*\bsrc="assets/sdg-projects-light\.svg"[^>]*>', readme)
+        self.assertIsNotNone(image, "README chart")
+        alt = re.search(r'\balt="([^"]+)"', image.group())
+        self.assertIsNotNone(alt, "README chart alt text")
+        summary = re.search(r"Quality education has (\d+) projects; every other goal has (\d+) or fewer", alt[1])
+        self.assertIsNotNone(summary, "README chart summary")
+        self.assertEqual(int(summary[1]), counts[4], "README education count")
+        self.assertEqual(int(summary[2]), max(n for g, n in counts.items() if g != 4), "README other goals")
+
     def test_svg_goal_totals(self):
         counts = Counter(goal for project in self.projects for goal in project["sdgs"])
         ns = {"svg": "http://www.w3.org/2000/svg"}
