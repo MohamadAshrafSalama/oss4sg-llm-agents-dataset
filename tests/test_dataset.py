@@ -78,6 +78,38 @@ class SnapshotTests(unittest.TestCase):
             for goal, y in labels:
                 self.assertEqual(values.get(y), [counts[goal]], f"{path.name}, goal {goal}")
 
+    def test_dataset_guide_counts(self):
+        guide = (DATA / "README.md").read_text(encoding="utf-8")
+
+        def check_count(description, pattern, actual):
+            with self.subTest(sentence=description):
+                match = re.search(pattern, guide)
+                self.assertIsNotNone(match, f"Missing dataset guide count for {description}")
+                self.assertEqual(int(match.group(1)), actual, description)
+
+        for column in ("assessed_commit", "sdgs", "rationale"):
+            check_count(
+                f"Empty {column}",
+                rf"`{column}` [^\n]*?Empty for (\d+) projects",
+                sum(not row[column] for row in self.rows),
+            )
+
+        check_count(
+            "Projects with saved monthly history",
+            r"for the (\d+) projects whose history was saved",
+            sum("monthly" in project["history"] for project in self.projects),
+        )
+        for column, phrase in (
+            ("contributors", "projects with the structural measures"),
+            ("joining_rate", "with joining and leaving rates"),
+            ("monthly_core_transition_rate", "with a core transition rate"),
+        ):
+            check_count(
+                f"Projects {phrase.removeprefix('projects ')} ({column})",
+                rf"(\d+) {phrase}",
+                sum(row[column] != "" for row in self.rows),
+            )
+
     def test_history_contains_only_monthly_counts(self):
         for p in self.projects:
             history = p["history"]
