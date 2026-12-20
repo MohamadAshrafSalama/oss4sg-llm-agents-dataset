@@ -43,6 +43,36 @@ class SnapshotTests(unittest.TestCase):
                     self.assertEqual(p["review"]["automated"][key], 5)
                     self.assertEqual(row[key], "5")
 
+    def test_same_community_measures_in_both_formats(self):
+        by_key = {p["repository"]: p for p in self.projects}
+        for row in self.rows:
+            project = by_key[row["repository"]]
+            metrics = project["metrics"]
+            expected = {
+                "commits": project["commits"],
+                "contributors": project["contributors"],
+                "core_contributors": project["core_count"],
+                "age_years": project["age"],
+                "core_contributor_share": metrics["core"],
+                "repeat_contributor_share": metrics["repeat"],
+                "recently_active_share": metrics["recent"],
+                "monthly_core_transition_rate": metrics["transition"],
+                "joining_rate": metrics["join"],
+                "leaving_rate": metrics["leave"],
+                "gini": metrics["gini"],
+                "bus_factor": metrics["bus"],
+                "measured_at": project["cutoff"],
+            }
+            for column, value in expected.items():
+                with self.subTest(repository=row["repository"], column=column):
+                    cell = row[column]
+                    if cell == "":
+                        self.assertIsNone(value)
+                    elif column == "measured_at":
+                        self.assertEqual(cell, value)
+                    else:
+                        self.assertEqual(float(cell), value)
+
     def test_goals_and_readme_counts(self):
         counts = Counter()
         for p in self.projects:
