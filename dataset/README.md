@@ -28,6 +28,51 @@ Snapshot: 19 October 2026.
 | `bus_factor` | Commit-based bus factor |
 | `measured_at` | When the commit history was read |
 
+## Categories
+
+`category` is the search topic that led to a project. To study a Sustainable Development Goal, filter by the goal numbers in `sdgs`. For example, 8 projects were found under `climate` and 21 were assigned SDG 13. Only 6 are in both groups.
+
+| Exact `category` value | Projects |
+| --- | ---: |
+| `Open-source project` | 1 |
+| `accessibility` | 6 |
+| `accessibility_assistive_technology` | 11 |
+| `agriculture` | 5 |
+| `biodiversity` | 17 |
+| `civic participation and democracy` | 16 |
+| `climate` | 8 |
+| `education` | 198 |
+| `energy` | 7 |
+| `environment` | 1 |
+| `health` | 38 |
+| `human rights, privacy, and censorship…` | 5 |
+| `humanitarian` | 2 |
+| `humanitarian_disaster_response` | 9 |
+| `poverty_food_housing_basic_services` | 4 |
+| `public-interest journalism and information` | 9 |
+| `transparency and accountability` | 14 |
+| `transparency and anti-corruption` | 2 |
+| `water` | 6 |
+
+The ellipsis in `human rights, privacy, and censorship…` is part of the stored value. Keep similar labels separate when reproducing the counts. For a broader analysis, group labels in a separate column and document your choices.
+
+- Accessibility could combine `accessibility` and `accessibility_assistive_technology` (6 + 11 = 17 projects).
+- Humanitarian work could combine `humanitarian` and `humanitarian_disaster_response` (2 + 9 = 11).
+- Transparency could combine `transparency and accountability` and `transparency and anti-corruption` (14 + 2 = 16).
+
+Run this from the repository root to reproduce the 19 counts and the total of 359 projects.
+
+```python
+import csv
+from collections import Counter
+
+with open("dataset/projects.csv", encoding="utf-8", newline="") as file:
+    counts = Counter(row["category"] for row in csv.DictReader(file))
+for category, count in sorted(counts.items()):
+    print(category, count)
+print("Total", sum(counts.values()))
+```
+
 ## Example: projects serving SDG 3 and SDG 4
 
 From the repository root, use Python's standard-library `csv` module to print the repositories tagged with both goals and their total:
