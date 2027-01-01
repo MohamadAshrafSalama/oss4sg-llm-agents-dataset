@@ -97,6 +97,25 @@ Splitting `sdgs` on `;` compares whole goal numbers, so goal `3` does not match 
 
 Community measures are empty when a project is too small or too young to measure. A project needs at least 10 commits and three contributors, and joining and leaving rates need at least one full quarter. That leaves 166 projects with the structural measures, 198 with joining and leaving rates, and 124 with a core transition rate.
 
+## Example: ten most common SDG targets
+
+Run this from the repository root to count the specific UN targets assigned to projects:
+
+```python
+import csv
+from collections import Counter
+
+with open("dataset/projects.csv", encoding="utf-8", newline="") as file:
+    counts = Counter()
+    for row in csv.DictReader(file):
+        counts.update(target for target in row["sdg_targets"].split(";") if target)
+
+for target, count in counts.most_common(10):
+    print(target, count)
+```
+
+Some projects have goals but no specific targets, so target counts are not the same as goal counts.
+
 ## Missing values
 
 An empty CSV field and JSON `null` mean a value was not measured or is unavailable; they are not zero. For example, `2023anita/codex-dynamic-workflows-enhanced` has an empty `core_contributors` field (`metrics.core: null` in JSON), while its `leaving_rate` is `0.0` (`metrics.leave: 0.0` in JSON), a measured zero.
