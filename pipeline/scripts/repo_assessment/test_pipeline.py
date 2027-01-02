@@ -17,7 +17,7 @@ from unittest.mock import patch
 from .contracts import (extract_form, repository_identity, resource_schema_check,
                         safe_source_path, validate_source_evidence)
 from .pipeline import AssessmentPipeline, check_coverage, helper_calls, model_and_tool_metrics, observations, status_snapshot
-from .storage import atomic_json, exclusive_lock, process_receipt, read_json
+from .storage import Journal, atomic_json, exclusive_lock, process_receipt, read_json
 from .runtime import ResearchVMs
 from .source_reader import PREFIX, read_source
 from .report import report
@@ -168,6 +168,32 @@ class FakeRunner:
         atomic_json(directory / 'trajectory.json', {'messages': messages})
         return {"returncode": 1 if self.fail else 0, "result_path": str(directory / "result.json"),
                 "final_path": str(directory / "final.txt"), "elapsed_seconds": 0.01}
+
+
+class StorageTests(unittest.TestCase):
+    def test_journal_continues_chain_after_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(directory)
+            journal.add("started")
+            journal.add("progress", completed=2)
+            Journal(directory).add("finished")
+            path = Path(directory) / "controller-events.jsonl"
+            entries = [json.loads(line) for line in path.read_text().splitlines()]
+
+        self.assertEqual([entry["sequence"] for entry in entries], [1, 2, 3])
+        previous = "0" * 64
+        for entry in entries:
+            with self.subTest(sequence=entry["sequence"]):
+                self.assertEqual(entry["previous_sha256"], previous)
+                payload = {k: v for k, v in entry.items() if k != "sha256"}
+                raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                self.assertEqual(entry["sha256"], hashlib.sha256(raw.encode()).hexdigest())
+            previous = entry["sha256"]
+
+    def test_missing_json_returns_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            default = {"pending": True}
+            self.assertEqual(read_json(Path(directory) / "missing.json", default), default)
 
 
 class PipelineTests(unittest.TestCase):
